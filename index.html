@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>KARANLIK KORİDOR</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   :root{
     --rust:#8a2f1a;
@@ -132,6 +133,19 @@
   }
   .btn.acid:hover{ box-shadow: inset 0 0 10px rgba(255,255,255,0.3), 0 0 48px rgba(210,255,170,1), 0 0 85px rgba(143,255,92,0.7); }
   .stats{ color:var(--acid); font-size:clamp(11px,2vw,14px); letter-spacing:2px; }
+  .mp-player-row{
+    display:flex; align-items:center; gap:8px; padding:4px 0;
+    font-size:13px; letter-spacing:1px;
+  }
+  .mp-dot{ width:10px; height:10px; border-radius:50%; flex-shrink:0; box-shadow:0 0 6px currentColor; }
+  #scoreboard{
+    position:absolute; top:14px; left:14px; z-index:11;
+    background:rgba(10,8,6,0.72); border:1px solid rgba(92,200,255,0.5);
+    border-radius:4px; padding:6px 10px; font-size:12px; color:#eaffd8;
+    letter-spacing:1px; min-width:130px; pointer-events:none;
+  }
+  #scoreboard .sb-row{ display:flex; justify-content:space-between; gap:10px; padding:1px 0; }
+  #scoreboard .sb-title{ color:#5cc8ff; font-size:10px; letter-spacing:2px; margin-bottom:3px; }
   #hud{ position:absolute; inset:0; pointer-events:none; z-index:10; }
   #hint{
     position:absolute; top:8px; left:50%; transform:translateX(-50%);
@@ -242,6 +256,7 @@
     <div id="scanlines"></div>
     <div id="vignette"></div>
     <div id="hud"></div>
+    <div id="scoreboard" class="hidden"></div>
     <div id="hint" class="hidden">FARE: bak · WASD: yürü · SOL TIK: ateş · 1/2: silah değiştir · ESC: bırak</div>
 
     <div id="mobileControls" class="hidden">
@@ -268,6 +283,67 @@
         sonra <span class="warn">çıkışa ulaş</span>.
       </div>
       <button class="btn" id="startBtn">GİRİŞ YAP</button>
+      <button class="btn" id="mpEntryBtn" style="background:linear-gradient(180deg,#1c3a4a,#0e222c); border-color:#5cc8ff; box-shadow: inset 0 0 12px rgba(140,220,255,0.2), 0 0 26px rgba(92,200,255,0.85), 0 0 55px rgba(92,200,255,0.45); text-shadow:0 0 8px rgba(140,220,255,0.9);">ÇOK OYUNCULU</button>
+    </div>
+
+    <div class="screen hidden" id="mpModeScreen">
+      <div class="eyebrow" style="color:#5cc8ff;">ÇOK OYUNCULU</div>
+      <div class="title" style="font-size:clamp(22px,4.4vw,34px);">MOD SEÇ</div>
+      <div class="panel" style="max-width:480px;">
+        <b>Ko-op:</b> 2-4 oyuncu birlikte canavarlara karşı savaşır, bölümü beraber tamamlar.<br><br>
+        <b>Deathmatch:</b> Oyuncular birbirine karşı savaşır, en çok öldüren kazanır.
+      </div>
+      <button class="btn acid" id="mpModeCoopBtn">KO-OP</button>
+      <button class="btn" id="mpModeDmBtn" style="background:linear-gradient(180deg,#8a1c4a,#4a0e28); border-color:#ff5ca0; box-shadow: inset 0 0 12px rgba(255,140,190,0.2), 0 0 26px rgba(255,60,140,0.85); text-shadow:0 0 8px rgba(255,140,190,0.9);">DEATHMATCH</button>
+      <button class="btn" id="mpModeBackBtn" style="opacity:0.7;">GERİ</button>
+    </div>
+
+    <div class="screen hidden" id="mpHostJoinScreen">
+      <div class="eyebrow" style="color:#5cc8ff;" id="mpHostJoinModeLabel">KO-OP</div>
+      <div class="title" style="font-size:clamp(22px,4.4vw,34px);">ODA KUR YA DA KATIL</div>
+      <div class="panel" style="max-width:380px; display:flex; gap:10px; align-items:center; justify-content:center;">
+        <span style="color:var(--acid); font-size:12px; letter-spacing:2px;">ADIN:</span>
+        <input id="mpNameInput" placeholder="OYUNCU" maxlength="12" style="background:#0a0604; border:2px solid var(--acid); color:#eaffd8; font-family:inherit; font-size:16px; letter-spacing:2px; padding:8px 12px; width:160px; text-align:center; text-transform:uppercase;">
+      </div>
+      <button class="btn acid" id="mpHostBtn">ODA KUR</button>
+      <div class="panel" style="max-width:380px; display:flex; gap:10px; align-items:center; justify-content:center;">
+        <input id="mpJoinInput" placeholder="ODA KODU" maxlength="6" style="background:#0a0604; border:2px solid #5cc8ff; color:#eaffd8; font-family:inherit; font-size:16px; letter-spacing:4px; padding:8px 12px; width:140px; text-align:center; text-transform:uppercase;">
+        <button class="btn" id="mpJoinBtn" style="padding:12px 20px; background:linear-gradient(180deg,#1c3a4a,#0e222c); border-color:#5cc8ff;">KATIL</button>
+      </div>
+      <div class="panel" id="mpJoinStatus" style="display:none; color:#ffb85c;"></div>
+      <button class="btn" id="mpHostJoinBackBtn" style="opacity:0.7;">GERİ</button>
+    </div>
+
+    <div class="screen hidden" id="mpLobbyScreen">
+      <div class="eyebrow" style="color:#5cc8ff;" id="mpLobbyModeLabel">KO-OP LOBİSİ</div>
+      <div class="title" style="font-size:clamp(20px,4vw,30px);">ODA KODU: <span id="mpRoomCodeDisplay" style="color:#8fff5c;">----</span></div>
+      <div class="panel" style="max-width:420px;">
+        Bu kodu arkadaşlarına gönder, "ODAYA KATIL"dan girsinler. En fazla 4 kişi.
+      </div>
+      <div class="panel" id="mpPlayerList" style="max-width:420px; text-align:left;">Bekleniyor...</div>
+      <div class="panel hidden" id="mpLevelSelector" style="max-width:340px;">
+        <div style="display:flex; align-items:center; justify-content:center; gap:14px;">
+          <button class="btn" id="mpLevelPrev" style="padding:6px 14px;">◀</button>
+          <span id="mpLevelLabel" style="min-width:140px; display:inline-block;">BÖLÜM 1</span>
+          <button class="btn" id="mpLevelNext" style="padding:6px 14px;">▶</button>
+        </div>
+      </div>
+      <button class="btn acid hidden" id="mpStartBtn">BAŞLAT</button>
+      <div class="panel hidden" id="mpGuestWaitMsg" style="color:#ffb85c;">Ev sahibinin başlatması bekleniyor...</div>
+      <button class="btn" id="mpLobbyLeaveBtn" style="opacity:0.7;">ODADAN AYRIL</button>
+    </div>
+
+    <div class="screen hidden" id="mpDisconnectScreen">
+      <div class="title" style="color:var(--blood);">BAĞLANTI KESİLDİ</div>
+      <div class="panel" id="mpDisconnectMsg">Bağlantı koptu.</div>
+      <button class="btn acid" id="mpDisconnectOkBtn">ANA MENÜ</button>
+    </div>
+
+    <div class="screen hidden" id="mpDmEndScreen">
+      <div class="eyebrow" style="color:#ff5ca0;">MAÇ BİTTİ</div>
+      <div class="title" id="mpDmWinnerTitle" style="font-size:clamp(20px,4vw,32px);">KAZANAN: -</div>
+      <div class="panel" id="mpDmFinalScores" style="max-width:420px; text-align:left;"></div>
+      <button class="btn acid" id="mpDmEndOkBtn">ANA MENÜ</button>
     </div>
 
     <div class="screen hidden" id="storyScreen">
@@ -300,6 +376,7 @@
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (function(){
 "use strict";
@@ -478,219 +555,209 @@ function playLevelIntroMusic(levelIdx){
 //////////////////////// LEVEL DATA ////////////////////////
 // Legend: 1 wall  . floor  E imp  G demon(heavy,ranged)  A ammo  H health  K key  D locked door  S shotgun pickup  X exit
 const LEVEL1 = [
-"1111111111111",
-"1....E1...1.1",
-"11......1.1.1",
-"1....K..1H..1",
-"1.......111.1",
-"1.........1.1",
-"1.A...E11.111",
-"1.1.....1...1",
-"1.111.1.....1",
-"1...E.1.....1",
-"11111111....1",
-"1XD.........1",
-"1111111111111",
+"1111111111111111111111111111111",
+"11111..111111111111111111111111",
+"111........1111111111......1111",
+"11.PK......H11111111........111",
+"11..........11111111........111",
+"11.............D............111",
+"11...........1111111........A11",
+"11...........1111111.........11",
+"11.......E...1111111.........11",
+"11..........11111111.......EE11",
+"11.......111111111111........11",
+"111.....11111111111111.....X111",
+"11111111111111111111111...11111",
+"1111111111111111111111111111111",
 ];
 const LEVEL2 = [
-"111111111111111",
-"1...........1.1",
-"1.....11111.1.1",
-"1G....1.....1E1",
-"1........1111.1",
-"1H1EAE........1",
-"1.11.....1111.1",
-"1........K....1",
-"1111......11111",
-"1.....1...1..X1",
-"1.111.1.11....1",
-"1...1.1.1.....1",
-"1.1.111.11....1",
-"1E1SH.AD......1",
-"111111111111111",
+"111111111111111111111111111111111",
+"11111111..11111111111111111111111",
+"111111.....1111111111.....11...11",
+"11111...........D..............11",
+"111.....A.EE11111111........H..11",
+"11.P........11111111..G........11",
+"11K.........11111111...........11",
+"11..........11111111...........11",
+"11..........11111111..........H11",
+"11...E......11111111..AS........1",
+"11..........11111111............1",
+"11..........11111111.........E..1",
+"11..........111111111.........X11",
+"111..1111..1111111111111..1111111",
+"111111111111111111111111111111111",
 ];
 const LEVEL3 = [
-"11111111111111111",
-"1.....1...E..G..1",
-"1..E..11111.111.1",
-"1...........1...1",
-"1....11111111.111",
-"1.......1...1...1",
-"1.111.......111.1",
-"1.1...T...E.....1",
-"1.1.11...E.111111",
-"1.1...........G.1",
-"1.........E111111",
-"1T..H..K1.......1",
-"1......11.11.A..1",
-"1.......1.......1",
-"11..A..H1111...A1",
-"1.....1.G......X1",
-"11111111111111111",
+"1111111111111111111111",
+"11111111.....111111111",
+"111.111G......11111111",
+"11G...........111...11",
+"11.P................11",
+"11...............E..11",
+"11.E......H.........11",
+"11..................11",
+"11...................1",
+"11K........T.......A.1",
+"11........E.........11",
+"11............T....111",
+"11...............A.111",
+"11..................11",
+"1....................1",
+"1....................1",
+"1.....E..............1",
+"1.................E..1",
+"11............H.....11",
+"11.....111..........11",
+"111...1111111...A.X111",
+"1111111111111111111111",
 ];
 
 const LEVEL4 = [
-"11111111111111111",
-"1.....1...H.....1",
-"1.....1.1111111.1",
-"1...T..K......1.1",
-"1.....111111111.1",
-"1.1.1.1...1....E1",
-"1.1G11.....E111E1",
-"1.1.E.......1.1.1",
-"1C1111.....11.1.1",
-"1............A1.1",
-"1.1111.....1111.1",
-"1.1.E...1.......1",
-"1.11111.1111....1",
-"1..T....1A.....A1",
-"1111111.111.....1",
-"1....H.........X1",
-"11111111111111111",
+"11111111111111111111111111111111111",
+"11111111111..1111111111...111111111",
+"111.E...A........D...1.........1111",
+"111.P.........111111.1..A.......111",
+"111...........111111.1...........11",
+"111...........111111.1....A.......1",
+"11G...........111111.............H1",
+"11............111111...E.........11",
+"111...........111111....G........11",
+"111T..........111111............E11",
+"111...........111111.............11",
+"111......K....111111H..........C.11",
+"111.T.......H1111111..........E..11",
+"1111........11111111...........X111",
+"111111111111111111111E.111..1111111",
+"11111111111111111111111111111111111",
 ];
 const LEVEL5 = [
-"1111111111111111111",
-"1.G.....1.......1.1",
-"1..E.11.1.111.1A1.1",
-"1.......1...1.1B..1",
-"1.....1111111.111.1",
-"1.1.1.1.....1...1X1",
-"1.1.1.1.111.1.1A111",
-"1.1H1...1..H1.1...1",
-"111.1111T..T..111.1",
-"1...1...........1.1",
-"1.111.11...E.11.1.1",
-"1.....1.E.......1.1",
-"1............11.1.1",
-"1.......1.....1E1.1",
-"11..E..111111.....1",
-"1...........1..G..1",
-"1.......1.1111....1",
-"1..A1...1E........1",
-"1111111111111111111",
+"1111111111111111111111111111111111111",
+"1111111..111111111111111..111...X1111",
+"11.G11.......1111111111E..........111",
+"1.P...........11111111.............11",
+"1...E.A..E....11111111......11.A....1",
+"1.........H...11111111......111.....1",
+"1..............1111111......111..GE11",
+"1.................D................11",
+"11........H.....11111..............11",
+"11..............11111.....A.B.....111",
+"11.............111111............1111",
+"11.............1111111........T.11111",
+"1..EK........H.11111111.........11111",
+"1.........G.....1111111.........11111",
+"11....11.....E..1111111..T.....111111",
+"111..1111......1111111111.1.111111111",
+"1111111111111111111111111111111111111",
 ];
 const LEVEL6 = [
-"1111111111111111111",
-"1.......1.........1",
-"1.....1.111111111.1",
-"1E....1.1A.A1.....1",
-"1.E..11.1K1.1.111.1",
-"1D....1...1.1...1E1",
-"1.111.11111.111.1.1",
-"1.1.1....E1...H.1.1",
-"1.1.111......1111.1",
-"1.....1......GB.1.1",
-"11111E1.......1.1.1",
-"1.1.T.1.HT...A1...1",
-"1.1.111....G..11111",
-"1.1...1...1.1.1..X1",
-"1.111.11111H1.1.1.1",
-"1...1.1...1...1A1.1",
-"1.1.1.1.111111....1",
-"1.1...1....E......1",
-"1.1111111.1111....1",
-"1.........1.......1",
-"1111111111111111111",
+"1111111111111111111111111111111111111",
+"1111111K..1111111111111..111111111111",
+"111...........11111111......111111111",
+"11.P..E........1111111.......1111.X11",
+"11A............1111111.............H1",
+"11...........A.1111111..........E...1",
+"11.........A...1111111.............11",
+"11.............1111111............111",
+"11....T........1111111....A.......111",
+"11................D...............111",
+"11.....H.E......111111......G.....111",
+"11..............111111............111",
+"11..E..E...G.G..111111.....11....1111",
+"11...........B.1111111....1111TE11111",
+"111..........H11111111....11111111111",
+"11111111111111111111111..111111111111",
+"1111111111111111111111111111111111111",
 ];
 const LEVEL7 = [
-"111111111111111111111",
-"1...................1",
-"1....11111111.11111H1",
-"1.....1.....E.1.....1",
-"1.....1.1111111.11111",
-"1...1...1...B.1.1X.A1",
-"1.1111111.111.1H111.1",
-"1.......1...1.1.1..A1",
-"1.1.1111......1.1.111",
-"1.1...1......E..1...1",
-"1.111A1.....E111111R1",
-"1...1.1........T1..G1",
-"11111.1......11.1.111",
-"1A....1.1...1..T1...1",
-"1.11.....11.1.11111.1",
-"1.1...T.....1.1.....1",
-"1.1.....EG1.1.11E...1",
-"1....HE...1.1...E...1",
-"1.11......111111....1",
-"1.......1..G........1",
-"111111111111111111111",
+"111111111111111111111111111111111111111",
+"111111111111111111111111111111111111111",
+"11111E...111G..11111111A.11111111....11",
+"111.............111111.B...1111.......1",
+"11.P..........E.111111.......H.....G..1",
+"11..............111111.A..............1",
+"11..E........E.....D.................11",
+"11....R..........11111..............T11",
+"11......A.T.....111111...E...........11",
+"11..............111111.....H.........11",
+"111.............111111...............11",
+"1111..A.........1111111..............11",
+"1111............11111111111...........1",
+"1111....E..HK...111111111111..........1",
+"111....T.G......11111111111111.....E.11",
+"111.....111....1111111111111111....X111",
+"111....11111111111111111111111111111111",
+"111111111111111111111111111111111111111",
 ];
 const LEVEL8 = [
-"111111111111111111111",
-"1.A..E1.......1B....1",
-"1...G.1T1.111.1.1.1.1",
-"1.....1.1.1...1.1.1G1",
-"1...H1111A1.11111.1.1",
-"1.1...E...1...E...1.1",
-"1.1.111.11111111111.1",
-"1.1.1.1.1.G.1...1...1",
-"1.1.1.1.1.111.1.1.111",
-"1.1...1B1.....1.1...1",
-"1.111.1......11T111.1",
-"1.1...1A.H.E....A.1.1",
-"1.111111K.....1.111.1",
-"1......E......1.1...1",
-"1111111.......111.111",
-"1..H..1...1.1.....1X1",
-"1.111.11111.1111111D1",
-"1E..1.......1.......1",
-"111.111111111111....1",
-"1..E1...............1",
-"1.11111111111.1.....1",
-"1........E....1.....1",
-"111111111111111111111",
+"111111111111111111111111111111111111111",
+"1111111..1111..111111111111111111111111",
+"111...T........H11111111..E11111111...1",
+"11.P............1111111.....1111111...1",
+"11............G....D........B111111G.11",
+"11............AE.111111.......1111.E.11",
+"11.......K.1....1111111..............11",
+"1...E.....11....1111111111...........11",
+"1..............11111111111....G......11",
+"11.............1111111111.H.E........11",
+"111............111111111.............11",
+"111.A..........111111111...T......HE.11",
+"11..............11111111............A11",
+"11...111.H......11111111......G...A..11",
+"11...111......E.11111111.............11",
+"111111111..11..111111111........B...111",
+"1111111111111111111111111..111....X1111",
+"111111111111111111111111111111111111111",
 ];
 const LEVEL9 = [
-"11111111111111111111111",
-"1.............1.......1",
-"1.....1111111.1.111.1E1",
-"1.....1.....1.1...1.1.1",
-"1.....111.1.1.1.111.1E1",
-"1.1.1...1.1...1.1...1.1",
-"1.1G1.1.111.11111.111.1",
-"1.T.1.1...1G......1.1.1",
-"1G1111111B1.1111111.1.1",
-"1.....1...1.1.....1...1",
-"11111.1.11...E.11.1.111",
-"1...1.1.........1.1..X1",
-"1.1.1.111......11.11111",
-"1.1.1...1...ATH...1...1",
-"111.111.1......11.1H1E1",
-"1...A.1.1...1..E1.1.1.1",
-"1.11....E111111.111.1A1",
-"1.............1.....1.1",
-"111H....E1111.111.....1",
-"1.........A.1...1.....1",
-"1.11B.AT.E11111.11....1",
-"1.......1.......G.E...1",
-"11111111111111111111111",
+"11111111111111111111111111111111111111111",
+"111111111111111111111111111...11111111111",
+"11111111111111..111111111.......111111111",
+"11A........11.......D.......G....11111111",
+"1.P.....A...A..E.111111..G.......11111111",
+"1................111111...E.......1111111",
+"11..H.....T......111111.H..........111111",
+"111........K.....111111......E........111",
+"111..............111111....E.....E.....11",
+"111..............111111..............E..1",
+"111..G........B.T111111.........H......B1",
+"1111..1..........111111....1............1",
+"11111111.........111111...111......A...11",
+"1111111..........111111.E.111T..111.H..11",
+"1111111....A.....111111....1...G111....11",
+"1111111..11.....1111111..E......111...111",
+"111111111111111111111111.......1111.X1111",
+"11111111111111111111111111111111111111111",
+"11111111111111111111111111111111111111111",
 ];
 const LEVEL10 = [
-"1111111111111111111111111",
-"1....G1..E..........1...1",
-"1.E...1.1H111111111.1T1H1",
-"1.....1.1.1...1.....1.1.1",
-"1.....111.1E111......E111",
-"1...G.1...1...1.........1",
-"1.11111.11111.11.....T1.1",
-"1B1.1...1.E...........1.1",
-"1.1.1.1.111.111......11.1",
-"1E1...1H..1...1B..1.....1",
-"1.111.111......11.11111.1",
-"1...1...1..T....1AA.B.1.1",
-"111.111.1..A....11111.1.1",
-"1...1...1....E..1.....1.1",
-"1.111.1111......111.111.1",
-"1...1.1...1.G.1...1.DX1G1",
-"111.111.1.111.111.11111.1",
-"1H1.1...1...1...1.......1",
-"1.1......11.111.1.1111111",
-"1.1.......1.....1.1.....1",
-"1.11.....11111111.11...A1",
-"1.A......K......1.......1",
-"1.1.......11111E111E....1",
-"1.1...1G......1..E......1",
-"1111111111111111111111111",
+"1111111111111111111111111111",
+"1111111111111111111111111111",
+"11..........11111....11...11",
+"1.PE.........111...........1",
+"1............111...........1",
+"1...........1111..........11",
+"1..........11111....A.....11",
+"11.........1111...........11",
+"11.....A..1111.......E....11",
+"11........111..............1",
+"11....H...111..........H...1",
+"11........111..............1",
+"1....H.....................1",
+"1................G......E..1",
+"1....................A....11",
+"1.......................T111",
+"1.....B....H.............111",
+"1.....G..................111",
+"1...11A......A.......E....11",
+"1...11.....................1",
+"1...111....................1",
+"1111111.B.11G.....E........1",
+"1111111..111.E.............1",
+"111111...11E.....B.........1",
+"1111..G..11TT..............1",
+"1111....111....GA..........1",
+"111111111111E.111..H1111.X11",
+"1111111111111111111111111111",
 ];
 
 const LEVELS = [
@@ -818,9 +885,9 @@ function parseLevel(idx){
       if(ch==='K') spawnPickups.push({type:'key',x:c+0.5,y:r+0.5});
       if(ch==='D') doorSet.add(c+','+r);
       if(ch==='X') exitPos = {x:c+0.5,y:r+0.5};
+      if(ch==='P') spawnPoint = {x:c+0.5,y:r+0.5,angle:0.65};
     }
   }
-  spawnPoint = {x:1.5,y:1.5,angle:0.65};
 }
 function isWall(x,y){
   const mx = Math.floor(x), my = Math.floor(y);
@@ -854,12 +921,452 @@ let hasDoorInLevel = false;
 let objectiveText = '';
 let doorWasLocked = false;
 
+//////////////////////// MULTIPLAYER (WebRTC via PeerJS) ////////////////////////
+const MP_COLORS = ['#5cc8ff','#ff5c5c','#8fff5c','#ffb85c'];
+const MP_ARENAS = [2, 5, 9]; // LEVELS indices used as deathmatch arenas (0-based)
+const FRAG_LIMIT = 15;
+let netMode = null;        // null | 'coop' | 'dm'
+let mpPendingMode = 'coop'; // mode chosen on mpModeScreen, before host/join
+let netIsHost = false;
+let netPeer = null;
+let netConns = [];         // host: array of {conn, id, name, colorIdx, ready}
+let netHostConn = null;    // guest: connection to host
+let netId = null;          // my network id ('host' for host, peer.id for guest)
+let netPlayers = {};       // id -> {name,colorIdx,x,y,angle,weapon,health,alive,kills,deaths}
+let netSelectedLevelIdx = 0;
+let netLastSnapshotSent = 0;
+let netLastInputSent = 0;
+let netLastScoreboardUpdate = 0;
+let netRespawnQueue = {};  // id -> respawn timestamp (host only, dm)
+
+function mpGenRoomCode(){
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for(let i=0;i<4;i++) s += alphabet[Math.floor(Math.random()*alphabet.length)];
+  return s;
+}
+function mpResetState(){
+  netMode = null; netIsHost = false; netId = null;
+  if(netPeer){ try{ netPeer.destroy(); }catch(e){} }
+  netPeer = null; netConns = []; netHostConn = null; netPlayers = {};
+  netRespawnQueue = {};
+}
+function mpMyName(){
+  const el = document.getElementById('mpNameInput');
+  const typed = el && el.value ? el.value.trim().slice(0,12).toUpperCase() : '';
+  if(typed){ try{ localStorage.setItem('kk_playername', typed); }catch(e){} return typed; }
+  try{
+    const saved = localStorage.getItem('kk_playername');
+    if(saved) return saved;
+  }catch(e){}
+  return 'OYUNCU' + Math.floor(Math.random()*90+10);
+}
+
+// ---- HOST ----
+function mpStartHost(mode){
+  mpResetState();
+  ensureAudio();
+  netMode = mode; netIsHost = true; netId = 'host';
+  const code = mpGenRoomCode();
+  document.getElementById('mpRoomCodeDisplay').textContent = code;
+  netSelectedLevelIdx = (mode==='dm') ? MP_ARENAS[0] : 0;
+  const myName = mpMyName();
+  netPlayers[netId] = { name: myName, colorIdx:0, x:0,y:0,angle:0, weapon:'pistol', health:100, alive:true, kills:0, deaths:0 };
+  try{
+    netPeer = new Peer('kkmp-'+code, { debug:0 });
+  }catch(e){ mpShowJoinError('Bağlantı başlatılamadı.'); return; }
+  netPeer.on('open', ()=>{ mpUpdateLobbyUI(); });
+  netPeer.on('connection', (conn)=>{
+    if(netConns.length >= 3){ conn.close(); return; }
+    conn.on('open', ()=>{});
+    conn.on('data', (data)=> mpHostOnGuestMessage(conn, data));
+    conn.on('close', ()=> mpHostOnGuestLeave(conn));
+    conn.on('error', ()=> mpHostOnGuestLeave(conn));
+    netConns.push({conn, id:null, name:null, colorIdx:null, ready:false});
+  });
+  netPeer.on('error', (err)=>{
+    console.warn('peer error', err);
+    if(gameState==='mpLobby' || gameState==='mpHostJoin') mpShowJoinError('Bağlantı hatası: '+(err&&err.type||''));
+  });
+}
+function mpHostOnGuestLeave(conn){
+  const idx = netConns.findIndex(c=>c.conn===conn);
+  if(idx>=0){
+    const id = netConns[idx].id;
+    if(id) delete netPlayers[id];
+    netConns.splice(idx,1);
+    mpBroadcastRoster();
+    mpUpdateLobbyUI();
+  }
+}
+function mpHostOnGuestMessage(conn, data){
+  const entry = netConns.find(c=>c.conn===conn);
+  if(!entry) return;
+  if(data.t==='hello'){
+    entry.id = conn.peer;
+    entry.name = (data.name||'OYUNCU').slice(0,12).toUpperCase();
+    entry.colorIdx = netConns.filter(c=>c.id).length; // 1,2,3 (host is 0)
+    netPlayers[entry.id] = { name:entry.name, colorIdx:entry.colorIdx, x:0,y:0,angle:0, weapon:'pistol', health:100, alive:true, kills:0, deaths:0 };
+    mpBroadcastRoster();
+    mpUpdateLobbyUI();
+  } else if(data.t==='input'){
+    const np = netPlayers[entry.id];
+    if(np){ Object.assign(np, data.p); }
+  } else if(data.t==='shoot'){
+    mpHostResolveShot(entry.id, data);
+  } else if(data.t==='pickupGrab'){
+    if(pickups[data.idx] && pickups[data.idx].active){ pickups[data.idx].active = false; }
+  }
+}
+function mpBroadcastRoster(){
+  const roster = Object.keys(netPlayers).map(id=>({id, name:netPlayers[id].name, colorIdx:netPlayers[id].colorIdx}));
+  mpBroadcast({t:'roster', roster, levelIdx: netSelectedLevelIdx, mode: netMode});
+}
+function mpBroadcast(obj){
+  for(const c of netConns){ if(c.conn && c.conn.open) { try{ c.conn.send(obj); }catch(e){} } }
+}
+
+// ---- GUEST ----
+function mpJoinRoom(mode, code){
+  mpResetState();
+  ensureAudio();
+  netMode = mode; netIsHost = false;
+  const myName = mpMyName();
+  try{
+    netPeer = new Peer({ debug:0 });
+  }catch(e){ mpShowJoinError('Bağlantı başlatılamadı.'); return; }
+  netPeer.on('open', ()=>{
+    netId = netPeer.id;
+    const conn = netPeer.connect('kkmp-'+code.toUpperCase(), { reliable:true });
+    netHostConn = conn;
+    conn.on('open', ()=>{
+      conn.send({t:'hello', name: myName});
+      mpShowLobbyAsGuest();
+    });
+    conn.on('data', (data)=> mpGuestOnHostMessage(data));
+    conn.on('close', ()=> mpOnDisconnected('Ev sahibiyle bağlantı kesildi.'));
+    conn.on('error', ()=> mpShowJoinError('Odaya bağlanılamadı. Kodu kontrol et.'));
+  });
+  netPeer.on('error', (err)=>{
+    mpShowJoinError('Bağlantı hatası: '+(err&&err.type||''));
+  });
+}
+function mpSendToHost(obj){
+  if(netHostConn && netHostConn.open){ try{ netHostConn.send(obj); }catch(e){} }
+}
+function mpGuestOnHostMessage(data){
+  if(data.t==='roster'){
+    netSelectedLevelIdx = data.levelIdx;
+    mpRenderRosterList(data.roster);
+  } else if(data.t==='start'){
+    netSelectedLevelIdx = data.levelIdx;
+    mpBeginMatch(data.levelIdx, false);
+  } else if(data.t==='snapshot'){
+    mpApplySnapshot(data);
+  } else if(data.t==='nextLevel'){
+    loadLevel(data.levelIdx);
+    player.alive = true;
+    gameState = 'playing';
+  } else if(data.t==='matchWon'){
+    if(gameState==='playing'){ sfxLevelUp(); showFinalWin(); }
+  } else if(data.t==='matchEnd'){
+    netPlayers = data.players;
+    mpShowDmEnd(data.winnerId);
+  } else if(data.t==='playerHit'){
+    if(data.targetId===netId){ damageFlash=1; shake=Math.max(shake,0.35); sfxHurt(); }
+    sfxHit();
+  } else if(data.t==='respawn' && data.id===netId){
+    player.x = data.x; player.y = data.y; player.health = 100;
+  }
+}
+function mpShowJoinError(msg){
+  const el = document.getElementById('mpJoinStatus');
+  if(el){ el.style.display='block'; el.textContent = msg; }
+}
+
+// ---- Lobby UI ----
+function mpUpdateLobbyUI(){
+  document.getElementById('mpLobbyModeLabel').textContent = (netMode==='dm' ? 'DEATHMATCH' : 'KO-OP') + ' LOBİSİ';
+  const list = document.getElementById('mpPlayerList');
+  const rows = Object.keys(netPlayers).map(id=>{
+    const p = netPlayers[id];
+    const tag = id==='host' ? ' (EV SAHİBİ)' : '';
+    const mine = id===netId ? ' (SEN)' : '';
+    return `<div class="mp-player-row"><span class="mp-dot" style="background:${MP_COLORS[p.colorIdx]||'#888'}; color:${MP_COLORS[p.colorIdx]||'#888'};"></span>${p.name}${tag}${mine}</div>`;
+  });
+  list.innerHTML = rows.join('') || 'Bekleniyor...';
+  document.getElementById('mpStartBtn').classList.remove('hidden');
+  mpRenderLevelSelector();
+  mpBroadcastRoster();
+}
+function mpRenderRosterList(roster){
+  const list = document.getElementById('mpPlayerList');
+  const rows = roster.map(r=>{
+    const tag = r.id==='host' ? ' (EV SAHİBİ)' : '';
+    const mine = r.id===netId ? ' (SEN)' : '';
+    return `<div class="mp-player-row"><span class="mp-dot" style="background:${MP_COLORS[r.colorIdx]||'#888'}; color:${MP_COLORS[r.colorIdx]||'#888'};"></span>${r.name}${tag}${mine}</div>`;
+  });
+  list.innerHTML = rows.join('') || 'Bekleniyor...';
+}
+function mpRenderLevelSelector(){
+  const sel = document.getElementById('mpLevelSelector');
+  if(!netIsHost){ sel.classList.add('hidden'); return; }
+  sel.classList.remove('hidden');
+  const label = document.getElementById('mpLevelLabel');
+  if(netMode==='dm'){
+    const arenaNum = MP_ARENAS.indexOf(netSelectedLevelIdx)+1;
+    label.textContent = 'ARENA ' + (arenaNum>0?arenaNum:1);
+  } else {
+    label.textContent = LEVELS[netSelectedLevelIdx].badge;
+  }
+}
+function mpShowLobbyAsGuest(){
+  document.getElementById('mpHostJoinScreen').classList.add('hidden');
+  document.getElementById('mpLobbyScreen').classList.remove('hidden');
+  document.getElementById('mpStartBtn').classList.add('hidden');
+  document.getElementById('mpGuestWaitMsg').classList.remove('hidden');
+  document.getElementById('mpLevelSelector').classList.add('hidden');
+  gameState = 'mpLobby';
+}
+function mpOnDisconnected(msg){
+  document.getElementById('mpDisconnectMsg').textContent = msg;
+  ['startScreen','mpModeScreen','mpHostJoinScreen','mpLobbyScreen','storyScreen','deathScreen','finalWinScreen','pauseScreen'].forEach(id=>{
+    document.getElementById(id).classList.add('hidden');
+  });
+  document.getElementById('mpDisconnectScreen').classList.remove('hidden');
+  showMobileControls(false);
+  hint.classList.add('hidden');
+  gameState = 'mpDisconnected';
+}
+
+// ---- Spawn selection ----
+function mpClearance(x,y){
+  let n=0;
+  for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+    const nx=x+dx, ny=y+dy;
+    if(nx<0||ny<0||nx>=MAP_W_TILES||ny>=MAP_H_TILES) continue;
+    if(grid[ny][nx]===0) n++;
+  }
+  return n;
+}
+function mpPickSpawnPoint(){
+  const candidates = [];
+  for(let y=1;y<MAP_H_TILES-1;y++) for(let x=1;x<MAP_W_TILES-1;x++){
+    if(grid[y][x]===0 && mpClearance(x,y)>=6) candidates.push({x:x+0.5,y:y+0.5});
+  }
+  if(!candidates.length) return {x:spawnPoint.x, y:spawnPoint.y};
+  return candidates[Math.floor(Math.random()*candidates.length)];
+}
+
+// ---- Match lifecycle ----
+function mpBeginMatch(levelIdx, isHostStarting){
+  ['mpModeScreen','mpHostJoinScreen','mpLobbyScreen'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  if(isHostStarting) mpBroadcast({t:'start', levelIdx, mode:netMode});
+  loadLevel(levelIdx, true);
+  if(netMode==='dm'){
+    enemies = [];
+    pickups = pickups.filter(p=>p.type!=='key');
+    hasDoorInLevel = false;
+    doorSet = new Set();
+    ownedWeapons = new Set(['pistol','shotgun','chaingun','rocket']);
+    player.weapon = 'chaingun';
+    const sp = mpPickSpawnPoint();
+    player.x = sp.x; player.y = sp.y;
+  }
+  player.alive = true;
+  netPlayers[netId].colorIdx = netIsHost ? 0 : netPlayers[netId].colorIdx;
+  syncWeaponButtons();
+  hint.classList.remove('hidden');
+  gameState = 'playing';
+  if(!isTouchDevice) canvas.requestPointerLock && canvas.requestPointerLock();
+  showMobileControls(true);
+  document.getElementById('scoreboard').classList.remove('hidden');
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+}
+
+// ---- Host: periodic snapshot broadcast ----
+function mpHostBuildAndSendSnapshot(){
+  netPlayers['host'].x = player.x; netPlayers['host'].y = player.y; netPlayers['host'].angle = player.angle;
+  netPlayers['host'].weapon = player.weapon; netPlayers['host'].health = player.health;
+  netPlayers['host'].alive = player.alive!==false;
+  const snap = {
+    t:'snapshot',
+    enemies: enemies.map(e=>({x:e.x,y:e.y,type:e.type,alive:e.alive,dying:e.dying,deathT:e.deathT,hurtFlash:e.hurtFlash,hpFrac:e.health/e.maxHealth})),
+    pickups: pickups.map(p=>({active:p.active})),
+    projectiles: projectiles.map(p=>({x:p.x,y:p.y})),
+    players: netPlayers,
+    killCount, totalEnemies,
+    hasKey: player.hasKey,
+    objectiveText
+  };
+  mpBroadcast(snap);
+}
+function mpApplySnapshot(data){
+  if(data.enemies && enemies.length===data.enemies.length){
+    for(let i=0;i<enemies.length;i++){
+      Object.assign(enemies[i], data.enemies[i]);
+      enemies[i].maxHealth = ENEMY_STATS[enemies[i].type].health;
+      enemies[i].health = data.enemies[i].hpFrac * enemies[i].maxHealth;
+    }
+  }
+  if(data.pickups && pickups.length===data.pickups.length){
+    for(let i=0;i<pickups.length;i++) pickups[i].active = data.pickups[i].active;
+  }
+  if(data.projectiles) projectiles = data.projectiles.map(p=>({x:p.x,y:p.y,life:1,fromEnemy:true}));
+  netPlayers = data.players;
+  killCount = data.killCount; totalEnemies = data.totalEnemies;
+  player.hasKey = data.hasKey;
+  objectiveText = data.objectiveText;
+}
+
+// ---- Shot resolution (host-authoritative) ----
+function resolveEnemyShotFromOrigin(ox,oy,oa,weaponKey){
+  const wdef = WEAPONS[weaponKey] || WEAPONS.pistol;
+  if(weaponKey==='shotgun'){
+    for(let i=0;i<6;i++){ const spread=(Math.random()-0.5)*0.32; fireHitscanFrom(ox,oy,oa,spread,11,20,0.05); }
+  } else if(weaponKey==='chaingun'){
+    const spread=(Math.random()-0.5)*0.06; fireHitscanFrom(ox,oy,oa,spread,13,22,0.075);
+  } else if(weaponKey==='rocket'){
+    fireHitscanFrom(ox,oy,oa,0,90,120,0.13);
+  } else {
+    fireHitscanFrom(ox,oy,oa,0,26,44,0.085);
+  }
+}
+function resolvePvpShot(shooterId, ox, oy, oa, weaponKey){
+  const wdef = WEAPONS[weaponKey] || WEAPONS.pistol;
+  const dmgRanges = { pistol:[26,44], shotgun:[30,55], chaingun:[13,22], rocket:[70,95] };
+  const [dmgMin,dmgMax] = dmgRanges[weaponKey] || dmgRanges.pistol;
+  const tolerance = weaponKey==='shotgun' ? 0.18 : (weaponKey==='rocket' ? 0.11 : 0.08);
+  let best=null, bestDist=Infinity, bestId=null;
+  const candidates = [];
+  candidates.push({id:'host', x:player.x, y:player.y, alive:player.alive!==false});
+  for(const id in netPlayers){ if(id!=='host') candidates.push({id, x:netPlayers[id].x, y:netPlayers[id].y, alive:netPlayers[id].alive}); }
+  for(const cand of candidates){
+    if(cand.id===shooterId || !cand.alive) continue;
+    const dx=cand.x-ox, dy=cand.y-oy, dist=Math.hypot(dx,dy);
+    if(dist>16) continue;
+    let ang = Math.atan2(dy,dx)-oa;
+    while(ang>Math.PI) ang-=Math.PI*2;
+    while(ang<-Math.PI) ang+=Math.PI*2;
+    const tol = tolerance + 0.5/Math.max(dist,0.5);
+    if(Math.abs(ang)<tol && dist<bestDist && !isPathBlocked(ox,oy,cand.x,cand.y)){ bestDist=dist; best=cand; bestId=cand.id; }
+  }
+  if(!best) return;
+  const dmg = dmgMin + Math.random()*(dmgMax-dmgMin);
+  if(bestId==='host'){
+    player.health = Math.max(0, player.health-dmg);
+    damageFlash=1; shake=Math.max(shake,0.35); sfxHurt();
+    if(player.health<=0){ mpAwardKill(shooterId, 'host'); }
+  } else {
+    const np = netPlayers[bestId];
+    np.health = Math.max(0, np.health-dmg);
+    if(np.health<=0){ mpAwardKill(shooterId, bestId); }
+  }
+  mpBroadcast({t:'playerHit', targetId:bestId, dmg, byId:shooterId});
+}
+function mpAwardKill(shooterId, victimId){
+  if(shooterId==='host'){ netPlayers['host'].kills = (netPlayers['host'].kills||0)+1; }
+  else if(netPlayers[shooterId]){ netPlayers[shooterId].kills = (netPlayers[shooterId].kills||0)+1; }
+  if(victimId==='host'){
+    netPlayers['host'].deaths = (netPlayers['host'].deaths||0)+1;
+    mpHandleLocalDeath();
+  } else if(netPlayers[victimId]){
+    netPlayers[victimId].deaths = (netPlayers[victimId].deaths||0)+1;
+    const sp = mpPickSpawnPoint();
+    mpBroadcast({t:'respawn', id:victimId, x:sp.x, y:sp.y});
+  }
+  addFloatText('ÖLDÜRME', '#ff5ca0');
+  if(netMode==='dm'){
+    const shooterKills = shooterId==='host' ? netPlayers['host'].kills : (netPlayers[shooterId]?netPlayers[shooterId].kills:0);
+    if(shooterKills >= FRAG_LIMIT){ mpEndDeathmatch(shooterId); }
+  }
+}
+function mpUpdateScoreboardUI(){
+  const el = document.getElementById('scoreboard');
+  if(!el || el.classList.contains('hidden')) return;
+  const ids = Object.keys(netPlayers);
+  if(!ids.length) return;
+  const title = netMode==='dm' ? 'DEATHMATCH' : 'KO-OP';
+  let rows;
+  if(netMode==='dm'){
+    rows = ids
+      .sort((a,b)=>(netPlayers[b].kills||0)-(netPlayers[a].kills||0))
+      .map(id=>{
+        const p = netPlayers[id];
+        const mine = id===netId ? 'font-weight:bold;' : '';
+        return `<div class="sb-row" style="${mine}"><span><span class="mp-dot" style="display:inline-block; background:${MP_COLORS[p.colorIdx]||'#888'}; color:${MP_COLORS[p.colorIdx]||'#888'}; margin-right:5px;"></span>${p.name}</span><span>${p.kills||0}/${p.deaths||0}</span></div>`;
+      });
+  } else {
+    rows = ids.map(id=>{
+      const p = netPlayers[id];
+      const mine = id===netId ? 'font-weight:bold;' : '';
+      const hp = Math.max(0, Math.ceil(p.health!=null ? p.health : 100));
+      return `<div class="sb-row" style="${mine}"><span><span class="mp-dot" style="display:inline-block; background:${MP_COLORS[p.colorIdx]||'#888'}; color:${MP_COLORS[p.colorIdx]||'#888'}; margin-right:5px;"></span>${p.name}</span><span>❤${hp}</span></div>`;
+    });
+  }
+  el.innerHTML = `<div class="sb-title">${title}</div>` + rows.join('');
+}
+function mpEndDeathmatch(winnerId){
+  mpBroadcast({t:'matchEnd', winnerId, players:netPlayers});
+  mpShowDmEnd(winnerId);
+}
+function mpShowDmEnd(winnerId){
+  gameState = 'mpDmEnd';
+  hint.classList.add('hidden');
+  showMobileControls(false);
+  document.exitPointerLock && document.exitPointerLock();
+  document.getElementById('scoreboard').classList.add('hidden');
+  const winnerName = (netPlayers[winnerId] && netPlayers[winnerId].name) || (winnerId==='host'?'EV SAHİBİ':'?');
+  document.getElementById('mpDmWinnerTitle').textContent = 'KAZANAN: '+winnerName;
+  const rows = Object.keys(netPlayers)
+    .sort((a,b)=>(netPlayers[b].kills||0)-(netPlayers[a].kills||0))
+    .map(id=>{
+      const p = netPlayers[id];
+      return `<div class="mp-player-row"><span class="mp-dot" style="background:${MP_COLORS[p.colorIdx]||'#888'}; color:${MP_COLORS[p.colorIdx]||'#888'};"></span>${p.name} — ${p.kills||0} frag / ${p.deaths||0} ölüm</div>`;
+    });
+  document.getElementById('mpDmFinalScores').innerHTML = rows.join('');
+  document.getElementById('mpDmEndScreen').classList.remove('hidden');
+}
+function mpHandleLocalDeath(){
+  player.alive = false;
+  setTimeout(()=>{
+    if(gameState!=='playing') return;
+    const sp = mpPickSpawnPoint();
+    player.x = sp.x; player.y = sp.y; player.health = 100; player.alive = true;
+  }, 2000);
+}
+function mpHostResolveShot(shooterId, data){
+  if(netMode==='dm'){
+    resolvePvpShot(shooterId, data.x, data.y, data.angle, data.weapon);
+  } else if(netMode==='coop'){
+    resolveEnemyShotFromOrigin(data.x, data.y, data.angle, data.weapon);
+  }
+}
+
+function nearestFloorCell(cx, cy){
+  for(let radius=0; radius<24; radius++){
+    for(let dy=-radius; dy<=radius; dy++){
+      for(let dx=-radius; dx<=radius; dx++){
+        if(Math.max(Math.abs(dx),Math.abs(dy))!==radius) continue;
+        const x=cx+dx, y=cy+dy;
+        if(x<0||y<0||x>=MAP_W_TILES||y>=MAP_H_TILES) continue;
+        if(grid[y][x]===0) return {x:x+0.5,y:y+0.5};
+      }
+    }
+  }
+  return {x:cx+0.5,y:cy+0.5};
+}
 function resetPlayer(freshStart){
   const prevWeapon = (!freshStart && player) ? player.weapon : 'pistol';
   if(freshStart){ ownedWeapons = new Set(['pistol']); }
   player = { x:spawnPoint.x, y:spawnPoint.y, angle:spawnPoint.angle,
     health:100, maxHealth:100, ammo:40, maxAmmo:99,
     hasKey:false, weapon: ownedWeapons.has(prevWeapon) ? prevWeapon : 'pistol' };
+  if(grid[Math.floor(player.y)][Math.floor(player.x)] > 0){
+    const safe = nearestFloorCell(Math.floor(spawnPoint.x), Math.floor(spawnPoint.y));
+    player.x = safe.x; player.y = safe.y;
+  }
   muzzleFlash = 0; damageFlash = 0; walkTime = 0; bobAmt = 0; shake = 0;
   weaponCooldown = 0; firing = false;
   syncWeaponButtons();
@@ -1044,6 +1551,95 @@ document.getElementById('startBtn').addEventListener('click', ()=>{
   loadLevel(0, true);
   showStory();
 });
+function mpShowScreen(id){
+  ['startScreen','mpModeScreen','mpHostJoinScreen','mpLobbyScreen','mpDisconnectScreen'].forEach(sid=>{
+    document.getElementById(sid).classList.toggle('hidden', sid!==id);
+  });
+}
+document.getElementById('mpEntryBtn').addEventListener('click', ()=>{
+  ensureAudio();
+  mpShowScreen('mpModeScreen');
+});
+document.getElementById('mpModeCoopBtn').addEventListener('click', ()=>{
+  document.getElementById('mpHostJoinModeLabel').textContent = 'KO-OP';
+  mpPendingMode = 'coop';
+  mpShowScreen('mpHostJoinScreen');
+  mpPrefillName();
+});
+document.getElementById('mpModeDmBtn').addEventListener('click', ()=>{
+  document.getElementById('mpHostJoinModeLabel').textContent = 'DEATHMATCH';
+  mpPendingMode = 'dm';
+  mpShowScreen('mpHostJoinScreen');
+  mpPrefillName();
+});
+function mpPrefillName(){
+  const el = document.getElementById('mpNameInput');
+  if(!el || el.value) return;
+  try{
+    const saved = localStorage.getItem('kk_playername');
+    if(saved) el.value = saved;
+  }catch(e){}
+}
+document.getElementById('mpModeBackBtn').addEventListener('click', ()=>{ mpShowScreen('startScreen'); });
+document.getElementById('mpHostJoinBackBtn').addEventListener('click', ()=>{ mpShowScreen('mpModeScreen'); });
+document.getElementById('mpHostBtn').addEventListener('click', ()=>{
+  document.getElementById('mpJoinStatus').style.display='none';
+  mpStartHost(mpPendingMode);
+  mpShowScreen('mpLobbyScreen');
+});
+document.getElementById('mpJoinBtn').addEventListener('click', ()=>{
+  const code = document.getElementById('mpJoinInput').value.trim();
+  if(!code){ mpShowJoinError('Önce bir oda kodu gir.'); return; }
+  document.getElementById('mpJoinStatus').style.display='none';
+  mpJoinRoom(mpPendingMode, code);
+});
+document.getElementById('mpJoinInput').addEventListener('keydown', e=>{
+  if(e.code==='Enter') document.getElementById('mpJoinBtn').click();
+});
+document.getElementById('mpLevelPrev').addEventListener('click', ()=>{
+  if(!netIsHost) return;
+  if(netMode==='dm'){
+    let i = MP_ARENAS.indexOf(netSelectedLevelIdx);
+    i = (i-1+MP_ARENAS.length)%MP_ARENAS.length;
+    netSelectedLevelIdx = MP_ARENAS[i];
+  } else {
+    netSelectedLevelIdx = (netSelectedLevelIdx-1+LEVELS.length)%LEVELS.length;
+  }
+  mpRenderLevelSelector();
+  mpBroadcastRoster();
+});
+document.getElementById('mpLevelNext').addEventListener('click', ()=>{
+  if(!netIsHost) return;
+  if(netMode==='dm'){
+    let i = MP_ARENAS.indexOf(netSelectedLevelIdx);
+    i = (i+1)%MP_ARENAS.length;
+    netSelectedLevelIdx = MP_ARENAS[i];
+  } else {
+    netSelectedLevelIdx = (netSelectedLevelIdx+1)%LEVELS.length;
+  }
+  mpRenderLevelSelector();
+  mpBroadcastRoster();
+});
+document.getElementById('mpStartBtn').addEventListener('click', ()=>{
+  if(!netIsHost) return;
+  mpBeginMatch(netSelectedLevelIdx, true);
+});
+document.getElementById('mpLobbyLeaveBtn').addEventListener('click', ()=>{
+  mpResetState();
+  mpShowScreen('startScreen');
+});
+document.getElementById('mpDisconnectOkBtn').addEventListener('click', ()=>{
+  mpResetState();
+  document.getElementById('mpDisconnectScreen').classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  gameState = 'start';
+});
+document.getElementById('mpDmEndOkBtn').addEventListener('click', ()=>{
+  mpResetState();
+  document.getElementById('mpDmEndScreen').classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  gameState = 'start';
+});
 document.getElementById('storyBtn').addEventListener('click', ()=>{
   storyScreen.classList.add('hidden');
   stopCutscene();
@@ -1058,6 +1654,12 @@ document.getElementById('storyBtn').addEventListener('click', ()=>{
 document.getElementById('retryBtnDeath').addEventListener('click', restartLevel);
 document.getElementById('retryBtnWin').addEventListener('click', ()=>{
   finalWinScreen.classList.add('hidden');
+  if(netMode){
+    mpResetState();
+    startScreen.classList.remove('hidden');
+    gameState = 'start';
+    return;
+  }
   runStats = { totalKills:0, totalTime:0 };
   keys = {};
   loadLevel(0, true);
@@ -1109,9 +1711,19 @@ function levelComplete(){
   runStats.totalKills += killCount;
   runStats.totalTime += (performance.now()-levelStartTime)/1000;
   if(currentLevel < LEVELS.length-1){
-    loadLevel(currentLevel+1);
-    showStory();
+    const nextIdx = currentLevel+1;
+    if(netMode==='coop' && netIsHost){ mpBroadcast({t:'nextLevel', levelIdx: nextIdx}); }
+    loadLevel(nextIdx);
+    if(!netMode){ showStory(); }
+    else {
+      // multiplayer: skip cutscenes to keep everyone in sync, jump straight back into play
+      player.alive = true;
+      hint.classList.remove('hidden');
+      gameState = 'playing';
+      showMobileControls(true);
+    }
   } else {
+    if(netMode==='coop' && netIsHost){ mpBroadcast({t:'matchWon'}); }
     showFinalWin();
   }
 }
@@ -1120,26 +1732,27 @@ function showFinalWin(){
   hint.classList.add('hidden');
   showMobileControls(false);
   document.exitPointerLock && document.exitPointerLock();
+  document.getElementById('scoreboard').classList.add('hidden');
   const secs = Math.floor(runStats.totalTime);
   document.getElementById('finalStats').textContent =
-    `Üç bölüm tamamlandı · Toplam öldürme: ${runStats.totalKills} · Toplam süre: ${secs}sn`;
+    `Tüm bölümler tamamlandı · Toplam öldürme: ${runStats.totalKills} · Toplam süre: ${secs}sn`;
   finalWinScreen.classList.remove('hidden');
 }
 
 //////////////////////// SHOOT / DAMAGE ////////////////////////
-function fireHitscan(angleOffset, dmgMin, dmgMax, toleranceBase){
+function fireHitscanFrom(ox,oy,oa,angleOffset, dmgMin, dmgMax, toleranceBase){
   let best = null, bestDist = Infinity;
   for(const en of enemies){
     if(!en.alive) continue;
-    const dx = en.x-player.x, dy = en.y-player.y;
+    const dx = en.x-ox, dy = en.y-oy;
     const dist = Math.hypot(dx,dy);
     if(dist>14) continue;
-    let ang = Math.atan2(dy,dx) - (player.angle+angleOffset);
+    let ang = Math.atan2(dy,dx) - (oa+angleOffset);
     while(ang>Math.PI) ang-=Math.PI*2;
     while(ang<-Math.PI) ang+=Math.PI*2;
     const tolerance = toleranceBase + 0.5/Math.max(dist,0.5);
     if(Math.abs(ang) < tolerance){
-      if(dist<bestDist && !isPathBlocked(player.x,player.y,en.x,en.y)){ bestDist=dist; best=en; }
+      if(dist<bestDist && !isPathBlocked(ox,oy,en.x,en.y)){ bestDist=dist; best=en; }
     }
   }
   if(best){
@@ -1148,6 +1761,9 @@ function fireHitscan(angleOffset, dmgMin, dmgMax, toleranceBase){
     return true;
   }
   return false;
+}
+function fireHitscan(angleOffset, dmgMin, dmgMax, toleranceBase){
+  return fireHitscanFrom(player.x, player.y, player.angle, angleOffset, dmgMin, dmgMax, toleranceBase);
 }
 function damageEnemy(en, dmg){
   en.health -= dmg;
@@ -1165,28 +1781,35 @@ function damageEnemy(en, dmg){
 function shoot(){
   const wdef = WEAPONS[player.weapon];
   if(player.ammo < wdef.cost){ sfxNoAmmo(); return; }
+  if(netMode && player.alive===false) return;
   player.ammo -= wdef.cost;
   muzzleFlash = 0.09;
   shake = Math.max(shake, player.weapon==='rocket' ? 0.16 : 0.06);
+  const sfxByWeapon = { shotgun:sfxShootShotgun, chaingun:sfxShootChaingun, rocket:sfxShootRocket, pistol:sfxShootPistol };
+  (sfxByWeapon[player.weapon]||sfxShootPistol)();
+
+  if(netMode){
+    const shotMsg = {x:player.x, y:player.y, angle:player.angle, weapon:player.weapon};
+    if(netIsHost){ mpHostResolveShot('host', shotMsg); }
+    else { mpSendToHost(Object.assign({t:'shoot'}, shotMsg)); }
+    return;
+  }
+
   if(player.weapon==='shotgun'){
-    sfxShootShotgun();
     for(let i=0;i<6;i++){
       const spread = (Math.random()-0.5)*0.32;
       fireHitscan(spread, 11, 20, 0.05);
     }
   } else if(player.weapon==='chaingun'){
-    sfxShootChaingun();
     const spread = (Math.random()-0.5)*0.06;
     fireHitscan(spread, 13, 22, 0.075);
   } else if(player.weapon==='rocket'){
-    sfxShootRocket();
     projectiles.push({
       x: player.x+Math.cos(player.angle)*0.4, y: player.y+Math.sin(player.angle)*0.4,
       vx: Math.cos(player.angle)*7, vy: Math.sin(player.angle)*7,
       life:3, fromPlayer:true, splash:true, splashRadius:2.0, splashDamage:115
     });
   } else {
-    sfxShootPistol();
     fireHitscan(0, 26, 44, 0.085);
   }
 }
@@ -1224,6 +1847,8 @@ function update(dt){
   if(isTouchDevice){ my += moveVec.y; mx += moveVec.x; }
   if(keys['ArrowLeft']) player.angle -= ROT_SPEED*dt;
   if(keys['ArrowRight']) player.angle += ROT_SPEED*dt;
+  const locallyDead = netMode && player.alive===false;
+  if(locallyDead){ mx=0; my=0; }
 
   const moving = (mx!==0||my!==0);
   if(moving){
@@ -1242,7 +1867,7 @@ function update(dt){
   if(shake>0) shake = Math.max(0, shake-dt*0.5);
 
   if(weaponCooldown>0) weaponCooldown -= dt;
-  if(firing && weaponCooldown<=0){
+  if(firing && weaponCooldown<=0 && !locallyDead){
     shoot();
     weaponCooldown = WEAPONS[player.weapon].cooldown;
   }
@@ -1255,18 +1880,56 @@ function update(dt){
   }
 
   // enemies
+  function getNearestTarget(ex,ey){
+  let best=null, bestDist=Infinity;
+  if(player.alive!==false){
+    best={x:player.x,y:player.y,isHost:true,id:'host'};
+    bestDist=Math.hypot(player.x-ex, player.y-ey);
+  }
+  if(netMode){
+    for(const id in netPlayers){
+      if(id==='host') continue;
+      const np=netPlayers[id];
+      if(!np || np.alive===false) continue;
+      const d=Math.hypot(np.x-ex, np.y-ey);
+      if(d<bestDist){ bestDist=d; best={x:np.x,y:np.y,isHost:false,id}; }
+    }
+  }
+  if(!best) best={x:player.x,y:player.y,isHost:true,id:'host'};
+  return best;
+}
+function damageAnyTarget(target, dmg){
+  if(target.isHost){
+    hurtPlayer(dmg);
+  } else {
+    const np = netPlayers[target.id];
+    if(!np) return;
+    np.health = Math.max(0, np.health-dmg);
+    mpBroadcast({t:'playerHit', targetId:target.id, dmg, byId:'enemy'});
+    if(np.health<=0 && np.alive!==false){
+      np.alive = false;
+      np.deaths = (np.deaths||0)+1;
+      const sp = mpPickSpawnPoint();
+      mpBroadcast({t:'respawn', id:target.id, x:sp.x, y:sp.y});
+      setTimeout(()=>{ if(netPlayers[target.id]){ netPlayers[target.id].alive = true; netPlayers[target.id].health = 100; } }, 2000);
+    }
+  }
+}
+const simulateWorld = !netMode || netIsHost;
+  if(simulateWorld){
   for(const en of enemies){
     if(en.dying){ en.deathT += dt; continue; }
     if(!en.alive) continue;
     if(en.hurtFlash>0) en.hurtFlash -= dt;
+    const target = getNearestTarget(en.x, en.y);
     en.growlCd -= dt;
     if(en.growlCd<=0){
       en.growlCd = 3+Math.random()*4;
-      if(Math.hypot(en.x-player.x,en.y-player.y)<7) sfxGrowl();
+      if(Math.hypot(en.x-target.x,en.y-target.y)<7) sfxGrowl();
     }
-    const dx = player.x-en.x, dy = player.y-en.y;
+    const dx = target.x-en.x, dy = target.y-en.y;
     const dist = Math.hypot(dx,dy);
-    const hasLOS = dist>0.05 && !isPathBlocked(en.x,en.y,player.x,player.y);
+    const hasLOS = dist>0.05 && !isPathBlocked(en.x,en.y,target.x,target.y);
 
     if(en.type==='demon'){
       if(hasLOS && dist<10){
@@ -1298,7 +1961,7 @@ function update(dt){
           en.attackCooldown -= dt;
           if(en.attackCooldown<=0){
             en.attackCooldown = 0.55;
-            hurtPlayer(4+Math.random()*5);
+            damageAnyTarget(target, 4+Math.random()*5);
           }
         }
       }
@@ -1313,7 +1976,7 @@ function update(dt){
           en.attackCooldown -= dt;
           if(en.attackCooldown<=0){
             en.attackCooldown = 1.3;
-            hurtPlayer(16+Math.random()*10);
+            damageAnyTarget(target, 16+Math.random()*10);
           }
         }
       }
@@ -1328,21 +1991,31 @@ function update(dt){
           en.attackCooldown -= dt;
           if(en.attackCooldown<=0){
             en.attackCooldown = 0.9;
-            hurtPlayer(6+Math.random()*6);
+            damageAnyTarget(target, 6+Math.random()*6);
           }
         }
       }
     }
   }
+  } // end simulateWorld (enemies)
 
   // projectiles
+  if(simulateWorld){
   for(const p of projectiles){
     p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
     let exploded = false;
     if(isWall(p.x,p.y)){ exploded = true; }
-    else if(p.fromEnemy && Math.hypot(p.x-player.x,p.y-player.y) < 0.4){
-      exploded = true;
-      hurtPlayer(12+Math.random()*8);
+    else if(p.fromEnemy){
+      let hitTarget = null;
+      if(player.alive!==false && Math.hypot(p.x-player.x,p.y-player.y) < 0.4){ hitTarget = {isHost:true, id:'host'}; }
+      else if(netMode){
+        for(const id in netPlayers){
+          if(id==='host') continue;
+          const np = netPlayers[id];
+          if(np && np.alive!==false && Math.hypot(p.x-np.x,p.y-np.y) < 0.4){ hitTarget = {isHost:false, id}; break; }
+        }
+      }
+      if(hitTarget){ exploded = true; damageAnyTarget(hitTarget, 12+Math.random()*8); }
     } else if(p.fromPlayer){
       for(const en of enemies){
         if(en.alive && Math.hypot(p.x-en.x,p.y-en.y) < 0.4){ exploded = true; break; }
@@ -1368,46 +2041,91 @@ function update(dt){
     }
   }
   projectiles = projectiles.filter(p=>p.life>0);
+  } // end simulateWorld (projectiles)
 
   // particles
   for(const pt of particles){ pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.life-=dt; }
   particles = particles.filter(p=>p.life>0);
 
   // pickups
-  for(const p of pickups){
-    if(!p.active) continue;
-    p.bob += dt*3;
-    const d = Math.hypot(p.x-player.x, p.y-player.y);
-    if(d < 0.5){
-      p.active = false;
-      if(p.type==='ammo'){ sfxPickup(); player.ammo = Math.min(player.maxAmmo, player.ammo+25); addFloatText('+25 MERMİ', '#ffd23f'); }
-      else if(p.type==='health'){ sfxPickup(); player.health = Math.min(player.maxHealth, player.health+30); addFloatText('+30 CAN', '#ff5c5c'); }
-      else if(p.type==='shotgun'){ sfxPickup(); ownedWeapons.add('shotgun'); player.weapon='shotgun'; addFloatText('POMPALI ALINDI - KALICI', '#ffb85c'); syncWeaponButtons(); }
-      else if(p.type==='chaingun'){ sfxPickup(); ownedWeapons.add('chaingun'); player.weapon='chaingun'; addFloatText('GATLİNG ALINDI - KALICI', '#ffb85c'); syncWeaponButtons(); }
-      else if(p.type==='rocket'){ sfxPickup(); ownedWeapons.add('rocket'); player.weapon='rocket'; addFloatText('ROKETATAR ALINDI - KALICI', '#ffb85c'); syncWeaponButtons(); }
-      else if(p.type==='key'){
-        if(hasDoorInLevel){ player.hasKey=true; sfxKey(); addFloatText('ANAHTAR ALINDI', '#5cc8ff'); }
-        else { sfxKey(); player.ammo=Math.min(player.maxAmmo,player.ammo+40); player.health=Math.min(player.maxHealth,player.health+40); addFloatText('GİZLİ SANDIK: +40/+40', '#5cc8ff'); }
+  for(const p of pickups){ if(p.active) p.bob += dt*3; }
+  if(!netMode){
+    for(const p of pickups){
+      if(!p.active) continue;
+      const d = Math.hypot(p.x-player.x, p.y-player.y);
+      if(d < 0.5){ p.active = false; applyPickupBenefit(p); updateObjective(); }
+    }
+  } else {
+    for(let i=0;i<pickups.length;i++){
+      const p = pickups[i];
+      if(!p.active) continue;
+      const d = Math.hypot(p.x-player.x, p.y-player.y);
+      if(d < 0.5 && !locallyDead){
+        p.active = false;
+        applyPickupBenefit(p);
+        if(netIsHost){ /* already authoritative */ } else { mpSendToHost({t:'pickupGrab', idx:i}); }
+        updateObjective();
       }
-      updateObjective();
     }
   }
 
   // exit
-  if(exitPos && killCount>=totalEnemies && (!hasDoorInLevel || player.hasKey)){
-    const d = Math.hypot(exitPos.x-player.x, exitPos.y-player.y);
-    if(d < 0.6){ sfxLevelUp(); levelComplete(); return; }
+  if(!netMode){
+    if(exitPos && killCount>=totalEnemies && (!hasDoorInLevel || player.hasKey)){
+      const d = Math.hypot(exitPos.x-player.x, exitPos.y-player.y);
+      if(d < 0.6){ sfxLevelUp(); levelComplete(); return; }
+    }
+  } else if(netMode==='coop' && netIsHost && exitPos){
+    if(killCount>=totalEnemies && (!hasDoorInLevel || player.hasKey)){
+      const d = Math.hypot(exitPos.x-player.x, exitPos.y-player.y);
+      if(d < 0.6){ sfxLevelUp(); mpBroadcast({t:'levelComplete'}); showFinalWin(); return; }
+    }
+  }
+
+  // network sync
+  if(netMode){
+    if(netIsHost){
+      netLastSnapshotSent += dt;
+      if(netLastSnapshotSent > 0.08){ netLastSnapshotSent = 0; mpHostBuildAndSendSnapshot(); }
+    } else {
+      netLastInputSent += dt;
+      if(netLastInputSent > 0.07){
+        netLastInputSent = 0;
+        mpSendToHost({t:'input', p:{x:player.x,y:player.y,angle:player.angle,weapon:player.weapon,health:player.health,alive:player.alive!==false}});
+      }
+    }
+    netLastScoreboardUpdate = (netLastScoreboardUpdate||0) + dt;
+    if(netLastScoreboardUpdate > 0.25){ netLastScoreboardUpdate = 0; mpUpdateScoreboardUI(); }
   }
 
   for(const f of floatTexts){ f.life -= dt; f.y -= dt*20; }
   floatTexts = floatTexts.filter(f=>f.life>0);
+}
+function applyPickupBenefit(p){
+  if(p.type==='ammo'){ sfxPickup(); player.ammo = Math.min(player.maxAmmo, player.ammo+25); addFloatText('+25 MERMİ', '#ffd23f'); }
+  else if(p.type==='health'){ sfxPickup(); player.health = Math.min(player.maxHealth, player.health+30); addFloatText('+30 CAN', '#ff5c5c'); }
+  else if(p.type==='shotgun'){ sfxPickup(); ownedWeapons.add('shotgun'); player.weapon='shotgun'; addFloatText('POMPALI ALINDI - KALICI', '#ffb85c'); syncWeaponButtons(); }
+  else if(p.type==='chaingun'){ sfxPickup(); ownedWeapons.add('chaingun'); player.weapon='chaingun'; addFloatText('GATLİNG ALINDI - KALICI', '#ffb85c'); syncWeaponButtons(); }
+  else if(p.type==='rocket'){ sfxPickup(); ownedWeapons.add('rocket'); player.weapon='rocket'; addFloatText('ROKETATAR ALINDI - KALICI', '#ffb85c'); syncWeaponButtons(); }
+  else if(p.type==='key'){
+    if(hasDoorInLevel){ player.hasKey=true; sfxKey(); addFloatText('ANAHTAR ALINDI', '#5cc8ff'); }
+    else { sfxKey(); player.ammo=Math.min(player.maxAmmo,player.ammo+40); player.health=Math.min(player.maxHealth,player.health+40); addFloatText('GİZLİ SANDIK: +40/+40', '#5cc8ff'); }
+  }
 }
 function hurtPlayer(dmg){
   player.health -= dmg;
   damageFlash = 1;
   shake = Math.max(shake, 0.35);
   sfxHurt();
-  if(player.health<=0){ player.health=0; showDeath(); }
+  if(player.health<=0){
+    player.health=0;
+    if(netMode){
+      if(netIsHost){ netPlayers['host'].deaths = (netPlayers['host'].deaths||0)+1; }
+      mpHandleLocalDeath();
+    } else {
+      showDeath();
+    }
+  }
 }
 function tryMove(dx,dy){
   const r = PLAYER_RADIUS;
@@ -1430,13 +2148,13 @@ function render(){
   const horizon = HALF_H + bobPix;
 
   const ceilGrad = ctx.createLinearGradient(0,0,0,horizon);
-  ceilGrad.addColorStop(0,'#181211');
-  ceilGrad.addColorStop(1,'#3a2a24');
+  ceilGrad.addColorStop(0,'#0c1014');
+  ceilGrad.addColorStop(1,'#232c38');
   ctx.fillStyle = ceilGrad;
   ctx.fillRect(-20,-20,W+40,horizon+20);
   const floorGrad = ctx.createLinearGradient(0,horizon,0,H);
-  floorGrad.addColorStop(0,'#241a14');
-  floorGrad.addColorStop(1,'#0a0605');
+  floorGrad.addColorStop(0,'#141c1a');
+  floorGrad.addColorStop(1,'#05080a');
   ctx.fillStyle = floorGrad;
   ctx.fillRect(-20,horizon,W+40,H-horizon+20);
 
@@ -1478,13 +2196,16 @@ function render(){
 
     let r,g,b;
     if(isDoor){
-      r=60;g=110;b=150; if(brickRow){ r*=0.8;g*=0.8;b*=0.8; }
+      r=60;g=150;b=170; if(brickRow){ r*=0.8;g*=0.8;b*=0.8; }
     } else {
       const parity = (mapX+mapY)%2===0;
-      if(parity){ r=132;g=48;b=28; } else { r=104;g=38;b=22; }
-      if(brickRow){ r*=0.82; g*=0.82; b*=0.82; }
+      if(parity){ r=58;g=68;b=86; } else { r=44;g=52;b=68; }
+      if(brickRow){
+        // glowing bio-luminescent vein instead of a plain mortar line
+        r = r*0.55 + 20; g = g*0.55 + 90; b = b*0.55 + 100;
+      }
     }
-    if(side===1){ r*=0.62; g*=0.62; b*=0.62; }
+    if(side===1){ r*=0.6; g*=0.6; b*=0.6; }
     const fog = Math.max(0, 1 - perpDist/13);
     r*=fog; g*=fog; b*=fog;
     ctx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
@@ -1511,6 +2232,15 @@ const ENEMY_SPRITE_SIZE = { imp:1, demon:1.3, stalker:0.82, brute:1.55 };
     sprites.push({x:p.x,y:p.y,kind:'fireball', size:0.4});
   }
   if(exitPos){ sprites.push({x:exitPos.x,y:exitPos.y,kind:'exit', unlocked: killCount>=totalEnemies && (!hasDoorInLevel||player.hasKey), size:0.9}); }
+  if(netMode){
+    for(const id in netPlayers){
+      if(id===netId) continue; // that's me
+      const np = netPlayers[id];
+      if(!np || np.alive===false) continue;
+      sprites.push({x:np.x, y:np.y, kind:'netplayer', angle:np.angle, name:np.name,
+        color: MP_COLORS[np.colorIdx]||'#8fff5c', size:1});
+    }
+  }
 
   sprites.forEach(s=>{ s.dx=s.x-player.x; s.dy=s.y-player.y; s.distSq=s.dx*s.dx+s.dy*s.dy; });
   sprites.sort((a,b)=>b.distSq-a.distSq);
@@ -1674,6 +2404,30 @@ function drawSprite(ctx, s, screenX, topY, w, h, fog){
     ctx.strokeStyle = shade([20,20,20]);
     ctx.lineWidth = Math.max(1,w*0.04);
     ctx.stroke();
+  } else if(s.kind==='netplayer'){
+    const cW = w*0.42, cH = h*0.5, bodyTop = topY + h*0.32;
+    ctx.fillStyle = shade([20,17,15]);
+    roundRect(ctx, cx-cW/2, bodyTop, cW, cH, cW*0.25);
+    ctx.fill();
+    ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(1.5, w*0.035);
+    roundRect(ctx, cx-cW/2, bodyTop, cW, cH, cW*0.25);
+    ctx.stroke();
+    const headR = w*0.19;
+    ctx.beginPath();
+    ctx.arc(cx, bodyTop-headR*0.6, headR, 0, Math.PI*2);
+    ctx.fillStyle = shade([20,17,15]);
+    ctx.fill();
+    ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(1,w*0.025);
+    ctx.stroke();
+    // gun poking out in facing direction (rough visual only)
+    ctx.fillStyle = shade([45,40,35]);
+    ctx.fillRect(cx+headR*0.2, bodyTop-headR*0.9, w*0.22, h*0.035);
+    // name tag
+    ctx.font = `bold ${Math.max(9,Math.round(w*0.09))}px "Courier New", monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = s.color;
+    ctx.fillText(s.name||'?', cx, bodyTop-headR*2.1);
+    ctx.textAlign = 'left';
   }
   ctx.restore();
 }
@@ -2117,6 +2871,7 @@ function drawHUD(){
   ctx.stroke();
 
   // objective banner
+  if(netMode!=='dm'){
   ctx.font = 'bold 15px "Courier New", monospace';
   const objColor = objectiveText.includes('Çıkışa') ? '#8fff5c' : '#e8d9b8';
   const tw = ctx.measureText(objectiveText).width;
@@ -2126,6 +2881,7 @@ function drawHUD(){
   ctx.textAlign='center';
   ctx.fillText(objectiveText, W/2, 26);
   ctx.textAlign='left';
+  }
 
   const barH = 78;
   ctx.fillStyle = 'rgba(15,10,8,0.88)';
@@ -2146,13 +2902,21 @@ function drawHUD(){
 
   ctx.font = 'bold 20px "Courier New", monospace';
   ctx.fillStyle = '#8fff5c';
-  ctx.fillText('AV: '+killCount+'/'+totalEnemies, W-190, H-barH/2-11);
-  ctx.font = 'bold 13px "Courier New", monospace';
-  ctx.fillStyle = '#ccc';
-  ctx.fillText(LEVELS[currentLevel].badge, W-190, H-barH/2+11);
-  if(hasDoorInLevel){
-    ctx.fillStyle = player.hasKey ? '#5cc8ff' : '#888';
-    ctx.fillText(player.hasKey ? 'ANAHTAR: VAR' : 'ANAHTAR: YOK', W-190, H-barH/2+28);
+  if(netMode==='dm'){
+    const me = netPlayers[netId] || {kills:0,deaths:0};
+    ctx.fillText('FRAG: '+(me.kills||0), W-190, H-barH/2-11);
+    ctx.font = 'bold 13px "Courier New", monospace';
+    ctx.fillStyle = '#ccc';
+    ctx.fillText('ÖLÜM: '+(me.deaths||0), W-190, H-barH/2+11);
+  } else {
+    ctx.fillText('AV: '+killCount+'/'+totalEnemies, W-190, H-barH/2-11);
+    ctx.font = 'bold 13px "Courier New", monospace';
+    ctx.fillStyle = '#ccc';
+    ctx.fillText(LEVELS[currentLevel].badge, W-190, H-barH/2+11);
+    if(hasDoorInLevel){
+      ctx.fillStyle = player.hasKey ? '#5cc8ff' : '#888';
+      ctx.fillText(player.hasKey ? 'ANAHTAR: VAR' : 'ANAHTAR: YOK', W-190, H-barH/2+28);
+    }
   }
 
   const hbX=140, hbW=140, hbY=H-barH/2-9, hbH=18;
@@ -2168,7 +2932,7 @@ function drawHUD(){
   for(let r=0;r<MAP_H_TILES;r++){
     for(let c=0;c<MAP_W_TILES;c++){
       if(grid[r][c]>0){
-        ctx.fillStyle='#5a5a5e';
+        ctx.fillStyle='#4a5a6e';
         ctx.fillRect(mmX+c*cell, mmY+r*cell, cell+0.5, cell+0.5);
       } else if(doorSet.has(c+','+r)){
         ctx.fillStyle= player.hasKey ? '#2a6a4a' : '#3f6a99';
