@@ -376,7 +376,6 @@
   </div>
 </div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (function(){
 "use strict";
@@ -912,7 +911,7 @@ let ownedWeapons = new Set(['pistol']);
 let weaponCooldown = 0;
 let firing = false;
 
-let player, keys, mouseLocked, muzzleFlash, damageFlash, walkTime, bobAmt, shake;
+let player, keys={}, mouseLocked, muzzleFlash, damageFlash, walkTime, bobAmt, shake;
 let gameState = 'start'; // start, story, playing, dead, win(final), pause
 let currentLevel = 0;
 let killCount = 0, totalEnemies = 0, levelStartTime = 0;
@@ -1057,6 +1056,14 @@ function mpSendToHost(obj){
 function mpGuestOnHostMessage(data){
   if(data.t==='roster'){
     netSelectedLevelIdx = data.levelIdx;
+    for(const r of data.roster){
+      const existing = netPlayers[r.id] || {};
+      netPlayers[r.id] = Object.assign({
+        name:r.name, colorIdx:r.colorIdx, x:0,y:0,angle:0,
+        weapon:'pistol', health:100, alive:true, kills:0, deaths:0
+      }, existing, { name:r.name, colorIdx:r.colorIdx });
+    }
+    for(const id in netPlayers){ if(!data.roster.find(r=>r.id===id)) delete netPlayers[id]; }
     mpRenderRosterList(data.roster);
   } else if(data.t==='start'){
     netSelectedLevelIdx = data.levelIdx;
@@ -1174,6 +1181,9 @@ function mpBeginMatch(levelIdx, isHostStarting){
     player.x = sp.x; player.y = sp.y;
   }
   player.alive = true;
+  if(!netPlayers[netId]){
+    netPlayers[netId] = { name: mpMyName(), colorIdx: netIsHost?0:1, x:player.x,y:player.y,angle:0, weapon:'pistol', health:100, alive:true, kills:0, deaths:0 };
+  }
   netPlayers[netId].colorIdx = netIsHost ? 0 : netPlayers[netId].colorIdx;
   syncWeaponButtons();
   hint.classList.remove('hidden');
@@ -1558,6 +1568,7 @@ function mpShowScreen(id){
 }
 document.getElementById('mpEntryBtn').addEventListener('click', ()=>{
   ensureAudio();
+  hint.classList.add('hidden');
   mpShowScreen('mpModeScreen');
 });
 document.getElementById('mpModeCoopBtn').addEventListener('click', ()=>{
@@ -2873,13 +2884,14 @@ function drawHUD(){
   // objective banner
   if(netMode!=='dm'){
   ctx.font = 'bold 15px "Courier New", monospace';
-  const objColor = objectiveText.includes('Çıkışa') ? '#8fff5c' : '#e8d9b8';
-  const tw = ctx.measureText(objectiveText).width;
+  const safeObjectiveText = objectiveText || '';
+  const objColor = safeObjectiveText.includes('Çıkışa') ? '#8fff5c' : '#e8d9b8';
+  const tw = ctx.measureText(safeObjectiveText).width;
   ctx.fillStyle = 'rgba(10,8,6,0.6)';
   ctx.fillRect(W/2-tw/2-14, 12, tw+28, 26);
   ctx.fillStyle = objColor;
   ctx.textAlign='center';
-  ctx.fillText(objectiveText, W/2, 26);
+  ctx.fillText(safeObjectiveText, W/2, 26);
   ctx.textAlign='left';
   }
 
